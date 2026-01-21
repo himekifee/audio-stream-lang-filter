@@ -32,7 +32,7 @@ A high-performance, WebSocket-based service that filters streaming audio by lang
 
 ### Prerequisites
 
--   Python 3.9+
+-   Python 3.11+
 -   `uv` (for dependency management)
 
 ### Installation
@@ -47,10 +47,22 @@ uv sync
 uv run uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
+### Testing with Client Script
+
+You can stream a local WAV file to verify the service:
+
+```bash
+uv run python scripts/ws_windowed_client.py \
+    --wav tests/test.wav \
+    --target zh \
+    --url ws://localhost:8000/ws/windowed \
+    --stats --realtime
+```
+
 ## Configuration
 
 Environment variables can be set to tune the system:
 
--   `SMOOTHING_ALPHA`: Controls responsiveness vs. stability (default: 0.15).
--   `THRESHOLD_ON`: Probability to start audio (default: 0.75).
--   `THRESHOLD_OFF`: Probability to stop audio (default: 0.30).
+-   `SMOOTHING_ALPHA`: Controls responsiveness vs. stability (default: 0.5).
+-   `THRESHOLD_ON`: Probability to open gate and pass audio (default: 0.6).
+-   `THRESHOLD_OFF`: Probability to close gate and mute audio (default: 0.45).

@@ -12,4 +12,4 @@ torchaudio>=2.9.1
 torchcodec>=0.1.1
 uvicorn>=0.40.0
 websockets>=16.0
-gradio>=5.0.0
+python-multipart>=0.0.21

@@ -1,74 +1,113 @@
-
 """
-Audio processing utilities for the Real-Time Language Filtering Service.
+Audio buffer utilities for streaming audio processing.
 
-This module implements:
-1. AudioRingBuffer: A circular buffer for storing audio samples using `collections.deque`.
-   - Supports O(1) append/pop.
-   - Handles byte-level storage and conversion to PyTorch tensors.
-   - Manages floating-point normalization (int16 -> float32 [-1.0, 1.0]).
+This module provides the AudioRingBuffer class, a memory-efficient circular buffer
+optimized for real-time audio streaming applications.
 
-2. Helper functions for raw byte manipulation if needed.
+Key Features:
+    - O(1) append operations using bytearray slice assignment
+    - Pre-allocated memory to avoid dynamic allocation during streaming
+    - Direct conversion to PyTorch tensors for neural network inference
+    - Automatic int16 to float32 normalization
+
+Usage Example::
+
+    buffer = AudioRingBuffer(capacity_bytes=64000)  # 2 seconds at 16kHz
+    buffer.extend(audio_chunk)  # Add incoming audio
+    tensor = buffer.get_tensor()  # Get normalized tensor for inference
 """
 
-import collections
 import numpy as np
 import torch
 
+
 class AudioRingBuffer:
     """
-    A persistent ring buffer for streaming audio data.
-    
+    Fixed-size circular buffer for streaming audio data.
+
+    Stores raw PCM bytes and provides conversion to PyTorch tensors
+    for neural network inference. The buffer is pre-filled with silence
+    and maintains a fixed capacity, dropping oldest samples when full.
+
     Attributes:
-        maxlen (int): Maximum size of the buffer in bytes.
-        buffer (bytearray): The underlying storage mechanism.
+        maxlen: Maximum buffer capacity in bytes.
+        buffer: Pre-allocated bytearray storage.
+
+    Example::
+
+        # Create a 2-second buffer at 16kHz mono (16-bit)
+        buf = AudioRingBuffer(capacity_bytes=16000 * 2 * 2)
+        buf.extend(incoming_audio_bytes)
+        tensor = buf.get_tensor()  # Shape: (1, 32000)
     """
+
     def __init__(self, capacity_bytes: int):
+        """
+        Initialize the ring buffer with a fixed capacity.
+
+        Args:
+            capacity_bytes: Maximum buffer size in bytes.
+                For 16-bit PCM at 16kHz, use (seconds * 16000 * 2).
+        """
         self.maxlen = capacity_bytes
-        # Pre-fill with silence
+        # Pre-fill with silence (zeros) to ensure buffer is always "full"
         self.buffer = bytearray(capacity_bytes)
 
-    def extend(self, chunk: bytes):
+    def extend(self, chunk: bytes) -> None:
         """
-        Add new audio bytes to the buffer. Oldest bytes are dropped if full.
+        Append new audio bytes, dropping oldest data if buffer is full.
+
+        Uses efficient in-place slice assignment (memmove) to shift existing
+        data and append new bytes without reallocating the buffer.
+
+        Args:
+            chunk: Raw PCM audio bytes to append (16-bit signed integers).
         """
-        # Optimized for bytearray: slice and extend
         chunk_len = len(chunk)
         if chunk_len >= self.maxlen:
-            self.buffer[:] = chunk[-self.maxlen:]
+            # Chunk larger than buffer: keep only the most recent samples
+            self.buffer[:] = chunk[-self.maxlen :]
         else:
-            # Shift left by chunk_len
-            # In-place slice assignment is efficient in Python for bytearrays 
-            # (memmove under the hood)
+            # Shift existing data left and append new chunk at the end
             self.buffer[:-chunk_len] = self.buffer[chunk_len:]
             self.buffer[-chunk_len:] = chunk
 
     def get_tensor(self) -> torch.Tensor:
         """
-        Convert buffer to PyTorch tensor.
+        Convert the entire buffer to a normalized PyTorch tensor.
+
+        Performs int16 to float32 conversion with normalization to [-1.0, 1.0].
+
         Returns:
-            torch.Tensor: Shape (1, N) normalized float32.
+            Tensor of shape (1, N) where N = capacity_bytes / 2.
+            Values are normalized float32 in range [-1.0, 1.0].
         """
-        # frombuffer requires a bytes-like object; bytearray works but we need
-        # to copy for torch ownership. Using .copy() ensures the array owns its data.
+        # Create a copy to ensure the tensor owns its data
         arr = np.frombuffer(bytes(self.buffer), dtype=np.int16).copy()
-        # In-place conversion to float and normalization
+        # Normalize int16 range [-32768, 32767] to float32 range [-1.0, 1.0]
         tensor = torch.from_numpy(arr).float().div_(32768.0)
         return tensor.unsqueeze(0)
 
     def get_recent_tensor(self, num_samples: int = 512) -> torch.Tensor:
         """
-        Get the last N samples as a tensor for VAD.
+        Extract the most recent N samples as a normalized tensor.
+
+        Useful for Voice Activity Detection (VAD) which typically requires
+        small fixed-size windows (e.g., 512 samples for Silero VAD).
+
         Args:
-            num_samples: Number of samples to retrieve (e.g. 512 for Silero)
+            num_samples: Number of audio samples to retrieve.
+                Silero VAD expects 512 samples at 16kHz (32ms).
+
+        Returns:
+            Tensor of shape (1, num_samples) with normalized float32 values.
         """
-        num_bytes = num_samples * 2
-        # Slice the bytearray - bytes() creates an immutable copy
+        num_bytes = num_samples * 2  # 2 bytes per int16 sample
         if len(self.buffer) < num_bytes:
             b_data = bytes(self.buffer)
         else:
             b_data = bytes(self.buffer[-num_bytes:])
-        
+
         arr = np.frombuffer(b_data, dtype=np.int16).copy()
         tensor = torch.from_numpy(arr).float().div_(32768.0)
         return tensor.unsqueeze(0)

@@ -8,3 +8,16 @@ wheels/
 
 # Virtual environments
 .venv
+env/
+venv/
+
+# IDEs
+.idea/
+.vscode/
+
+# System
+.DS_Store
+
+# Application
+app/models/
+*.log

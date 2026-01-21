@@ -1,0 +1,924 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Audio Redact Stream</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-dark: #050505;
+      --bg-panel: #0a0a0a;
+      --text-primary: #ffffff;
+      --text-secondary: #a1a1aa;
+      --accent: #3b82f6;
+      --accent-glow: rgba(59, 130, 246, 0.5);
+      --border: #27272a;
+      --success: #10b981;
+      --error: #ef4444;
+      --surface: #18181b;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background-color: var(--bg-dark);
+      background-image: padding-box,
+        radial-gradient(circle at top center,
+          rgba(59, 130, 246, 0.15),
+          transparent 40%);
+      color: var(--text-primary);
+      font-family: "Outfit", sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1100px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 24px;
+    }
+
+    @media (min-width: 860px) {
+      .container {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 40px;
+      animation: fadeIn 0.8s ease-out;
+    }
+
+    h1 {
+      font-size: 32px;
+      font-weight: 700;
+      margin: 0 0 8px 0;
+      background: linear-gradient(135deg, #fff 0%, #a1a1aa 100%);
+      background-clip: text;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      letter-spacing: -0.02em;
+    }
+
+    p.subtitle {
+      color: var(--text-secondary);
+      font-size: 16px;
+      margin: 0;
+    }
+
+    .card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 24px;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.2s, box-shadow 0.2s;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: linear-gradient(90deg,
+          transparent,
+          var(--border),
+          transparent);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .card-title {
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-icon {
+      width: 24px;
+      height: 24px;
+      color: var(--accent);
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    label {
+      font-size: 13px;
+      color: var(--text-secondary);
+      font-weight: 500;
+      margin-left: 2px;
+    }
+
+    select,
+    input[type="text"],
+    input[type="number"] {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 16px;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 14px;
+      transition: all 0.2s;
+      outline: none;
+      width: 100%;
+    }
+
+    select:focus,
+    input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-glow);
+    }
+
+    .row {
+      display: flex;
+      gap: 16px;
+    }
+
+    .col {
+      flex: 1;
+    }
+
+    .btn {
+      background: var(--surface);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+      padding: 14px 20px;
+      border-radius: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-family: inherit;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: #202022;
+      border-color: #3f3f46;
+    }
+
+    .btn.primary {
+      background: var(--accent);
+      border-color: transparent;
+      color: white;
+      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+    }
+
+    .btn.primary:hover:not(:disabled) {
+      background: #2563eb;
+      transform: translateY(-1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* File Upload Specifics */
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: 16px;
+      padding: 32px;
+      text-align: center;
+      background: rgba(255, 255, 255, 0.02);
+      transition: all 0.2s;
+      cursor: pointer;
+      position: relative;
+    }
+
+    .drop-zone:hover,
+    .drop-zone.dragover {
+      border-color: var(--accent);
+      background: rgba(59, 130, 246, 0.05);
+    }
+
+    .drop-zone input {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .drop-text {
+      pointer-events: none;
+    }
+
+    .drop-text strong {
+      display: block;
+      font-size: 15px;
+      margin-bottom: 4px;
+      color: var(--text-primary);
+    }
+
+    .drop-text span {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    /* Status & Visualization */
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 99px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-secondary);
+      gap: 6px;
+    }
+
+    .status-pill.active {
+      background: rgba(16, 185, 129, 0.1);
+      color: var(--success);
+    }
+
+    .status-pill.error {
+      background: rgba(239, 68, 68, 0.1);
+      color: var(--error);
+    }
+
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .visualizer {
+      height: 40px;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      margin-top: auto;
+    }
+
+    .bar {
+      flex: 1;
+      background: var(--border);
+      height: 4px;
+      border-radius: 2px;
+      transition: height 0.1s;
+    }
+
+    .bar.active {
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent-glow);
+    }
+
+    .log-area {
+      background: #000;
+      border-radius: 12px;
+      padding: 12px;
+      font-family: monospace;
+      font-size: 12px;
+      color: var(--text-secondary);
+      height: 120px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      border: 1px solid var(--border);
+    }
+
+    /* Audio Player Customization */
+    audio {
+      width: 100%;
+      height: 40px;
+      margin-top: 10px;
+      border-radius: 8px;
+    }
+
+    audio::-webkit-media-controls-panel {
+      background-color: var(--surface);
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <h1>Audio Stream Redact</h1>
+    <p class="subtitle">Real-time & Offline Language Filtering</p>
+  </header>
+
+  <div class="container">
+    <!-- Live Stream Card -->
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title">
+          <svg class="card-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z">
+            </path>
+          </svg>
+          Live Microphone
+        </div>
+        <div class="status-pill" id="connStatus">
+          <div class="dot"></div>
+          <span id="connText">Disconnected</span>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <div class="row">
+          <div class="col">
+            <label>Target Language</label>
+            <select id="liveTarget">
+              <option value="en">English (en)</option>
+              <option value="zh">Chinese (zh)</option>
+              <option value="es">Spanish (es)</option>
+              <option value="fr">French (fr)</option>
+              <option value="de">German (de)</option>
+              <option value="it">Italian (it)</option>
+              <option value="ru">Russian (ru)</option>
+            </select>
+          </div>
+          <div class="col">
+            <label>Threshold</label>
+            <input type="number" id="liveThreshold" value="0.5" min="0" max="1" step="0.1" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Advanced Settings Toggle -->
+      <div class="control-group">
+        <style>
+          .advanced-toggle {
+            font-size: 13px;
+            color: var(--accent);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            user-select: none;
+            margin-bottom: 8px;
+          }
+
+          .advanced-toggle:hover {
+            text-decoration: underline;
+          }
+
+          .advanced-panel {
+            display: none;
+            flex-direction: column;
+            gap: 12px;
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 12px;
+            border: 1px solid var(--border);
+          }
+
+          .advanced-panel.open {
+            display: flex;
+          }
+
+          /* KPI Styles */
+          .kpi-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-top: 12px;
+          }
+
+          .kpi-box {
+            background: rgba(255, 255, 255, 0.03);
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+          }
+
+          .kpi-label {
+            font-size: 11px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+          }
+
+          .kpi-value {
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-top: 2px;
+          }
+
+          .kpi-value.active {
+            color: var(--success);
+          }
+
+          .kpi-value.muted {
+            color: var(--error);
+          }
+
+          .prob-bar-bg {
+            width: 100%;
+            height: 4px;
+            background: var(--border);
+            border-radius: 2px;
+            margin-top: 6px;
+            overflow: hidden;
+          }
+
+          .prob-bar-fill {
+            height: 100%;
+            background: var(--accent);
+            width: 0%;
+            transition: width 0.2s;
+          }
+        </style>
+
+        <div class="advanced-toggle" id="advToggle">
+          <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+          </svg>
+          Advanced Settings
+        </div>
+
+        <div class="advanced-panel" id="advPanel">
+          <div class="row">
+            <div class="col">
+              <label>Window (s)</label>
+              <input type="number" id="windowS" value="6.0" min="1.0" step="0.5" />
+            </div>
+            <div class="col">
+              <label>Chunk (ms)</label>
+              <input type="number" id="chunkMs" value="100" min="20" step="10" />
+            </div>
+          </div>
+          <div class="row">
+            <div class="col">
+              <label>Stats Update (s)</label>
+              <input type="number" id="statsEvery" value="0.2" min="0.1" step="0.1" />
+            </div>
+          </div>
+          <div class="control-group">
+            <label>WebSocket URL</label>
+            <input type="text" id="wsUrl" />
+          </div>
+        </div>
+      </div>
+
+      <div class="row">
+        <button class="btn primary col" id="startBtn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M8 5v14l11-7z" />
+          </svg>
+          Start Stream
+        </button>
+        <button class="btn col" id="stopBtn" disabled>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M6 6h12v12H6z" />
+          </svg>
+          Stop
+        </button>
+      </div>
+
+      <!-- KPI Visualization -->
+      <div class="kpi-grid">
+        <div class="kpi-box">
+          <div class="kpi-label">Top Language</div>
+          <div class="kpi-value" id="kpiTop">--</div>
+          <div style="font-size: 11px; color: var(--text-secondary)" id="kpiTopP">--</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">Gate Status</div>
+          <div class="kpi-value" id="kpiGate">--</div>
+        </div>
+      </div>
+
+      <div style="margin-top: 12px">
+        <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--text-secondary)">
+          <span>Probability</span>
+          <span id="kpiP">0.000</span>
+        </div>
+        <div class="prob-bar-bg">
+          <div class="prob-bar-fill" id="pBar"></div>
+        </div>
+      </div>
+
+      <div style="margin-top: 8px; font-size: 11px; color: var(--text-secondary); text-align: center" id="kpiInfo">
+        Waiting for stream...
+      </div>
+
+      <div class="log-area" id="liveLog" style="margin-top: 12px; height: 80px">Waiting for action...</div>
+    </section>
+
+    <!-- Offline File Card -->
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title">
+          <svg class="card-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+          </svg>
+          Offline File
+        </div>
+      </div>
+
+      <div class="drop-zone" id="dropZone">
+        <input type="file" id="fileInput" accept="audio/*" />
+        <div class="drop-text" id="dropText">
+          <strong>Click to upload or drag and drop</strong>
+          <span>WAV, MP3, FLAC (max 10MB)</span>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <div class="row">
+          <div class="col">
+            <label>Target Language</label>
+            <select id="offlineTarget">
+              <option value="en">English (en)</option>
+              <option value="zh">Chinese (zh)</option>
+              <option value="es">Spanish (es)</option>
+              <option value="fr">French (fr)</option>
+              <option value="de">German (de)</option>
+            </select>
+          </div>
+          <div class="col">
+            <label>Threshold</label>
+            <input type="number" id="offlineThreshold" value="0.5" min="0" max="1" step="0.1" />
+          </div>
+        </div>
+      </div>
+
+      <button class="btn primary" id="processBtn" disabled>
+        <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M19.428 15.428a2 2 0 00-1.022-.547l-2.384-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+        </svg>
+        Process File
+      </button>
+
+      <div id="audioContainer" style="display: none;">
+        <label>Result:</label>
+        <audio id="resultAudio" controls></audio>
+      </div>
+
+      <div class="log-area" id="offlineLog" style="height: 80px">Ready.</div>
+    </section>
+  </div>
+
+  <script>
+    // --- Shared Refs ---
+    const $ = (id) => document.getElementById(id);
+
+    // --- Live Stream Logic ---
+    const wsUrlInput = $("wsUrl");
+    wsUrlInput.value = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/windowed`;
+
+    const startBtn = $("startBtn");
+    const stopBtn = $("stopBtn");
+    const liveLog = $("liveLog");
+    const connStatus = $("connStatus");
+    const connText = $("connText");
+
+    // Toggle Advanced
+    const advToggle = $("advToggle");
+    const advPanel = $("advPanel");
+    advToggle.onclick = () => {
+      advPanel.classList.toggle("open");
+      const isOpen = advPanel.classList.contains("open");
+      advToggle.innerHTML = `
+            <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="transform: rotate(${isOpen ? 90 : 0}deg); transition: transform 0.2s">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+            </svg>
+            Advanced Settings
+          `;
+    };
+
+    // KPI Refs
+    const kpiTop = $("kpiTop");
+    const kpiTopP = $("kpiTopP");
+    const kpiGate = $("kpiGate");
+    const kpiP = $("kpiP");
+    const pBar = $("pBar");
+    const kpiInfo = $("kpiInfo");
+
+    let ws = null;
+    let audioCtx = null;
+    let micStream = null;
+    let processor = null;
+    let source = null;
+
+    function setLiveStatus(status) {
+      connStatus.className = "status-pill";
+      if (status === "connected" || status === "streaming") {
+        connStatus.classList.add("active");
+        connText.innerText = status === "streaming" ? "Streaming" : "Connected";
+      } else if (status === "error") {
+        connStatus.classList.add("error");
+        connText.innerText = "Error";
+      } else {
+        connText.innerText = "Disconnected";
+      }
+    }
+
+    function logLive(msg) {
+      liveLog.innerText = `[${new Date().toLocaleTimeString()}] ${msg}\n` + liveLog.innerText;
+    }
+
+    function updateKPI(msg) {
+      if (msg.p !== undefined) {
+        const p = msg.p;
+        kpiP.innerText = p.toFixed(3);
+        pBar.style.width = `${Math.min(100, Math.max(0, p * 100))}%`;
+      }
+      if (msg.top) {
+        kpiTop.innerText = msg.top;
+        kpiTopP.innerText = msg.top_p ? `(${msg.top_p.toFixed(3)})` : "";
+      } else {
+        kpiTop.innerText = "--";
+        kpiTopP.innerText = "";
+      }
+      if (msg.gate) {
+        kpiGate.innerText = msg.gate;
+        kpiGate.className = "kpi-value " + (msg.gate === "PASS" ? "active" : "muted");
+      }
+      if (msg.total_samples) {
+        const lag = msg.total_samples - (msg.emitted_samples || 0);
+        kpiInfo.innerText = `s: ${msg.total_samples} | lag: ${lag} | delay: ${msg.delay_samples || 0}`;
+      }
+    }
+
+    async function startStream() {
+      try {
+        startBtn.disabled = true;
+        logLive("Initializing audio...");
+
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        await audioCtx.resume();
+        nextTime = audioCtx.currentTime; // Reset playback scheduler
+
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+
+        ws = new WebSocket(wsUrlInput.value);
+        ws.binaryType = "arraybuffer";
+
+        ws.onopen = () => {
+          logLive("WebSocket connected.");
+          setLiveStatus("connected");
+
+          // Send Handshake
+          const handshake = {
+            target_language: $("liveTarget").value,
+            window_size_s: parseFloat($("windowS").value),
+            threshold: parseFloat($("liveThreshold").value),
+            input_sample_rate: audioCtx.sampleRate,
+            input_channels: 1,
+            send_stats: true,
+            stats_every_s: parseFloat($("statsEvery").value)
+          };
+          ws.send(JSON.stringify(handshake));
+
+          setupAudioPipeline();
+          setLiveStatus("streaming");
+          stopBtn.disabled = false;
+        };
+
+        ws.onmessage = async (e) => {
+          if (e.data instanceof ArrayBuffer) {
+            playAudioChunk(e.data);
+          } else {
+            try {
+              const msg = JSON.parse(e.data);
+              updateKPI(msg);
+            } catch { }
+          }
+        };
+
+        ws.onclose = () => {
+          logLive("WebSocket closed.");
+          stopStream();
+        };
+
+        ws.onerror = (e) => {
+          logLive("WebSocket error.");
+          setLiveStatus("error");
+        };
+
+      } catch (e) {
+        logLive("Error: " + e.message);
+        startBtn.disabled = false;
+      }
+    }
+
+    function setupAudioPipeline() {
+      source = audioCtx.createMediaStreamSource(micStream);
+      const bufferSize = 4096;
+      processor = audioCtx.createScriptProcessor(bufferSize, 1, 1);
+
+      // Mute gain for local mic feedback prevention
+      const muteGain = audioCtx.createGain();
+      muteGain.gain.value = 0;
+
+      source.connect(processor);
+      processor.connect(muteGain);
+      muteGain.connect(audioCtx.destination);
+
+      // Chunk logic
+      const chunkMs = parseFloat($("chunkMs").value) || 100;
+      const chunkSamples = Math.round((chunkMs / 1000.0) * audioCtx.sampleRate);
+      let buffer = new Float32Array(0);
+
+      processor.onaudioprocess = (e) => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          const inputData = e.inputBuffer.getChannelData(0);
+
+          // Append to buffer
+          const newBuffer = new Float32Array(buffer.length + inputData.length);
+          newBuffer.set(buffer);
+          newBuffer.set(inputData, buffer.length);
+          buffer = newBuffer;
+
+          // Send chunks
+          while (buffer.length >= chunkSamples) {
+            const chunk = buffer.slice(0, chunkSamples);
+            buffer = buffer.slice(chunkSamples);
+
+            // Convert float32 to int16
+            const pcm16 = new Int16Array(chunk.length);
+            for (let i = 0; i < chunk.length; i++) {
+              let s = Math.max(-1, Math.min(1, chunk[i]));
+              pcm16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+            }
+            ws.send(pcm16.buffer);
+          }
+        }
+      };
+    }
+
+    let nextTime = 0;
+    function playAudioChunk(arrayBuffer) {
+      if (!audioCtx) return;
+      const i16 = new Int16Array(arrayBuffer);
+      const f32 = new Float32Array(i16.length);
+      for (let i = 0; i < i16.length; i++) f32[i] = i16[i] / 32768;
+
+      const audioBuf = audioCtx.createBuffer(1, f32.length, 16000);
+      audioBuf.copyToChannel(f32, 0);
+
+      const src = audioCtx.createBufferSource();
+      src.buffer = audioBuf;
+      src.connect(audioCtx.destination);
+
+      const now = audioCtx.currentTime;
+      // Basic queuing
+      if (nextTime < now + 0.05) nextTime = now + 0.05;
+      src.start(nextTime);
+      nextTime += audioBuf.duration;
+    }
+
+    function stopStream() {
+      if (micStream) micStream.getTracks().forEach(t => t.stop());
+      if (audioCtx) audioCtx.close();
+      if (ws) ws.close();
+
+      audioCtx = null;
+      micStream = null;
+      ws = null;
+
+      // Reset UI
+      startBtn.disabled = false;
+      stopBtn.disabled = true;
+      setLiveStatus("disconnected");
+      logLive("Stopped.");
+      kpiTop.innerText = "--";
+      kpiTopP.innerText = "";
+      kpiGate.innerText = "--";
+      kpiGate.className = "kpi-value";
+      kpiP.innerText = "0.000";
+      pBar.style.width = "0%";
+    }
+
+    startBtn.onclick = startStream;
+    stopBtn.onclick = stopStream;
+
+    // Cleanup
+    window.onbeforeunload = () => {
+      if (ws) ws.close();
+    };
+
+    // --- Offline Logic ---
+    const fileInput = $("fileInput");
+    const dropZone = $("dropZone");
+    const dropText = $("dropText");
+    const processBtn = $("processBtn");
+    const offlineLog = $("offlineLog");
+    const resultAudio = $("resultAudio");
+    const audioContainer = $("audioContainer");
+
+    fileInput.onchange = () => {
+      if (fileInput.files.length > 0) {
+        dropText.innerHTML = `<strong>${fileInput.files[0].name}</strong><span>Ready to process</span>`;
+        processBtn.disabled = false;
+        dropZone.style.borderColor = "var(--accent)";
+        dropZone.style.background = "rgba(59, 130, 246, 0.1)";
+      }
+    };
+
+    processBtn.onclick = async () => {
+      const file = fileInput.files[0];
+      if (!file) return;
+
+      processBtn.disabled = true;
+      processBtn.innerHTML = "Processing...";
+      offlineLog.innerText = "Uploading and processing... please wait.";
+      audioContainer.style.display = "none";
+
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("target_lang", $("offlineTarget").value);
+      formData.append("threshold", $("offlineThreshold").value);
+
+      try {
+        const res = await fetch("/upload", {
+          method: "POST",
+          body: formData
+        });
+
+        if (!res.ok) throw new Error(await res.text());
+
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+
+        resultAudio.src = url;
+        audioContainer.style.display = "block";
+        offlineLog.innerText = "Done! Audio ready to play.";
+        processBtn.innerHTML = "Process File";
+        processBtn.disabled = false;
+
+      } catch (e) {
+        offlineLog.innerText = "Error: " + e.message;
+        processBtn.innerHTML = "Process File";
+        processBtn.disabled = false;
+      }
+    };
+
+    dropZone.onclick = () => fileInput.click();
+
+    dropZone.ondragover = (e) => {
+      e.preventDefault();
+      dropZone.classList.add("dragover");
+    };
+    dropZone.ondragleave = () => dropZone.classList.remove("dragover");
+    dropZone.ondrop = (e) => {
+      e.preventDefault();
+      dropZone.classList.remove("dragover");
+      if (e.dataTransfer.files.length) {
+        fileInput.files = e.dataTransfer.files;
+        fileInput.onchange();
+      }
+    };
+
+  </script>
+</body>
+
+</html>
